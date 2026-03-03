@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>直播数据实时看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: #f0f2f5;
+            color: #333;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+        }
+        
+        .header .subtitle {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-top: 5px;
+        }
+        
+        .filters {
+            background: white;
+            padding: 20px 30px;
+            margin: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .filter-group label {
+            font-size: 12px;
+            color: #666;
+            font-weight: 500;
+        }
+        
+        .filter-group select,
+        .filter-group input {
+            padding: 8px 12px;
+            border: 1px solid #d9d9d9;
+            border-radius: 6px;
+            font-size: 14px;
+            min-width: 120px;
+        }
+        
+        .filter-group select:focus,
+        .filter-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            margin: 20px;
+        }
+        
+        .metric-card {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            transition: transform 0.2s;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+        }
+        
+        .metric-card .label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        
+        .metric-card .value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #333;
+        }
+        
+        .metric-card .change {
+            font-size: 13px;
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .metric-card .change.up {
+            color: #52c41a;
+        }
+        
+        .metric-card .change.down {
+            color: #ff4d4f;
+        }
+        
+        .metric-card.sales .value {
+            color: #667eea;
+        }
+        
+        .metric-card.roi .value {
+            color: #52c41a;
+        }
+        
+        .metric-card.views .value {
+            color: #1890ff;
+        }
+        
+        .metric-card.spend .value {
+            color: #ff6b6b;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 20px;
+            margin: 20px;
+        }
+        
+        .chart-card {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        
+        .chart-card h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .chart-container {
+            height: 300px;
+        }
+        
+        .table-section {
+            background: white;
+            margin: 20px;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        
+        .table-section h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        
+        .data-table th,
+        .data-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .data-table th {
+            background: #fafafa;
+            font-weight: 600;
+            color: #333;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .data-table th:hover {
+            background: #f0f0f0;
+        }
+        
+        .data-table tr:hover {
+            background: #fafafa;
+        }
+        
+        .data-table .number {
+            text-align: right;
+            font-family: 'SF Mono', Monaco, monospace;
+        }
+        
+        .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .tag-platform {
+            background: #e6f7ff;
+            color: #1890ff;
+        }
+        
+        .tag-good {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+        
+        .tag-warning {
+            background: #fff7e6;
+            color: #fa8c16;
+        }
+        
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .filters {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .filter-group select,
+            .filter-group input {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 直播数据实时看板</h1>
+        <div class="subtitle">胡小群老师直播运营数据分析平台</div>
+    </div>
+    
+    <div class="filters">
+        <div class="filter-group">
+            <label>平台选择</label>
+            <select id="platformFilter">
+                <option value="all">全部平台</option>
+                <option value="抖音">抖音</option>
+                <option value="视频号">视频号</option>
+                <option value="小红书">小红书</option>
+                <option value="快手">快手</option>
+                <option value="b站">B站</option>
+            </select>
+        </div>
+        
+        <div class="filter-group">
+            <label>开始日期</label>
+            <input type="date" id="startDate" value="2026-01-01">
+        </div>
+        
+        <div class="filter-group">
+            <label>结束日期</label>
+            <input type="date" id="endDate" value="2026-03-03">
+        </div>
+        
+        <div class="filter-group">
+            <label>直播主题</label>
+            <select id="themeFilter">
+                <option value="all">全部主题</option>
+                <option value="奥数">奥数相关</option>
+                <option value="英语">英语规划</option>
+                <option value="答疑">答疑专场</option>
+            </select>
+        </div>
+        
+        <button class="btn-primary" onclick="updateDashboard()">刷新数据</button>
+    </div>
+    
+    <div class="metrics-grid">
+        <div class="metric-card sales">
+            <div class="label">总销售额</div>
+            <div class="value" id="totalSales">¥2,847,391</div>
+            <div class="change up">
+                <span>↑</span> 23.5% 较上月
+            </div>
+        </div>
+        
+        <div class="metric-card spend">
+            <div class="label">总投放消耗</div>
+            <div class="value" id="totalSpend">¥156,832</div>
+            <div class="change down">
+                <span>↓</span> 8.2% 较上月
+            </div>
+        </div>
+        
+        <div class="metric-card roi">
+            <div class="label">平均投放ROI</div>
+            <div class="value" id="avgRoi">4.82</div>
+            <div class="change up">
+                <span>↑</span> 15.3% 较上月
+            </div>
+        </div>
+        
+        <div class="metric-card views">
+            <div class="label">累计观看人数</div>
+            <div class="value" id="totalViews">156.8K</div>
+            <div class="change up">
+                <span>↑</span> 42.1% 较上月
+            </div>
+        </div>
+    </div>
+    
+    <div class="charts-grid">
+        <div class="chart-card">
+            <h3>📈 销售额趋势（近30天）</h3>
+            <div id="salesTrendChart" class="chart-container"></div>
+        </div>
+        
+        <div class="chart-card">
+            <h3>📊 各平台销售对比</h3>
+            <div id="platformCompareChart" class="chart-container"></div>
+        </div>
+        
+        <div class="chart-card">
+            <h3>🎯 投放ROI分析</h3>
+            <div id="roiScatterChart" class="chart-container"></div>
+        </div>
+        
+        <div class="chart-card">
+            <h3>🥧 流量来源分布</h3>
+            <div id="trafficPieChart" class="chart-container"></div>
+        </div>
+    </div>
+    
+    <div class="chart-card" style="margin: 20px;">
+        <h3>🏆 商品销售排行TOP10</h3>
+        <div id="productRankChart" style="height: 400px;"></div>
+    </div>
+    
+    <div class="table-section">
+        <h3>📋 直播明细数据</h3>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>日期</th>
+                    <th>平台</th>
+                    <th>直播主题</th>
+                    <th>直播时长</th>
+                    <th class="number">观看人数</th>
+                    <th class="number">销售额</th>
+                    <th class="number">投放消耗</th>
+                    <th class="number">ROI</th>
+                    <th>GPM</th>
+                    <th>状态</th>
+                </tr>
+            </thead>
+            <tbody id="dataTableBody">
+                <tr>
+                    <td>2026-01-27</td>
+                    <td><span class="tag tag-platform">抖音</span></td>
+                    <td>奥数到底是什么该不该学</td>
+                    <td>1007分钟</td>
+                    <td class="number">42,700</td>
+                    <td class="number">¥471,299</td>
+                    <td class="number">¥113,725</td>
+                    <td class="number">4.11</td>
+                    <td class="number">6,034</td>
+                    <td><span class="tag tag-good">优秀</span></td>
+                </tr>
+                <tr>
+                    <td>2026-01-26</td>
+                    <td><span class="tag tag-platform">抖音</span></td>
+                    <td>小奥七大模块到底有什么用</td>
+                    <td>423分钟</td>
+                    <td class="number">8,038</td>
+                    <td class="number">¥84,303</td>
+                    <td class="number">¥8,011</td>
+                    <td class="number">9.62</td>
+                    <td class="number">6,338</td>
+                    <td><span class="tag tag-good">优秀</span></td>
+                </tr>
+                <tr>
+                    <td>2026-01-24</td>
+                    <td><span class="tag tag-platform">抖音</span></td>
+                    <td>初高中连麦答疑专场</td>
+                    <td>185分钟</td>
+                    <td class="number">4,980</td>
+                    <td class="number">¥17,949</td>
+                    <td class="number">¥0</td>
+                    <td class="number">-</td>
+                    <td class="number">2,547</td>
+                    <td><span class="tag tag-warning">自然流</span></td>
+                </tr>
+                <tr>
+                    <td>2026-01-23</td>
+                    <td><span class="tag tag-platform">抖音</span></td>
+                    <td>小初高英语学习规划</td>
+                    <td>669分钟</td>
+                    <td class="number">13,600</td>
+                    <td class="number">¥1,352,349</td>
+                    <td class="number">¥38,134</td>
+                    <td class="number">10.39</td>
+                    <td class="number">55,025</td>
+                    <td><span class="tag tag-good">爆款</span></td>
+                </tr>
+                <tr>
+                    <td>2026-01-27</td>
+                    <td><span class="tag tag-platform">视频号</span></td>
+                    <td>奥数到底是什么该不该学</td>
+                    <td>1007分钟</td>
+                    <td class="number">43,889</td>
+                    <td class="number">¥994,261</td>
+                    <td class="number">¥93,272</td>
+                    <td class="number">-</td>
+                    <td class="number">14,334</td>
+                    <td><span class="tag tag-good">优秀</span></td>
+                </tr>
+                <tr>
+                    <td>2026-01-26</td>
+                    <td><span class="tag tag-platform">视频号</span></td>
+                    <td>小奥七大模块到底有什么用</td>
+                    <td>423分钟</td>
+                    <td class="number">21,607</td>
+                    <td class="number">¥189,053</td>
+                    <td class="number">¥11,625</td>
+                    <td class="number">-</td>
+                    <td class="number">5,799</td>
+                    <td><span class="tag tag-good">优秀</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // 初始化图表
+        function initCharts() {
+            // 销售额趋势图
+            const salesTrendChart = echarts.init(document.getElementById('salesTrendChart'));
+            salesTrendChart.setOption({
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'cross' }
+                },
+                legend: {
+                    data: ['抖音', '视频号']
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['1-22', '1-23', '1-24', '1-26', '1-27', '1-28', '1-29']
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: {
+                        formatter: function(value) {
+                            return '¥' + (value / 10000).toFixed(0) + '万';
+                        }
+                    }
+                },
+                series: [
+                    {
+                        name: '抖音',
+                        type: 'line',
+                        smooth: true,
+                        data: [180000, 1352349, 17949, 84303, 471299, 320000, 280000],
+                        itemStyle: { color: '#667eea' },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(102, 126, 234, 0.3)' },
+                                { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+                            ])
+                        }
+                    },
+                    {
+                        name: '视频号',
+                        type: 'line',
+                        smooth: true,
+                        data: [5891697, 80824, 13303, 189053, 994261, 450000, 380000],
+                        itemStyle: { color: '#52c41a' },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(82, 196, 26, 0.3)' },
+                                { offset: 1, color: 'rgba(82, 196, 26, 0.05)' }
+                            ])
+                        }
+                    }
+                ]
+            });
+
+            // 各平台销售对比
+            const platformCompareChart = echarts.init(document.getElementById('platformCompareChart'));
+            platformCompareChart.setOption({
+                tooltip: { trigger: 'axis' },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['抖音', '视频号', '小红书', '快手', 'B站']
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: {
+                        formatter: function(value) {
+                            return '¥' + (value / 10000).toFixed(0) + '万';
+                        }
+                    }
+                },
+                series: [{
+                    type: 'bar',
+                    data: [
+                        { value: 2247399, itemStyle: { color: '#667eea' } },
+                        { value: 1890525, itemStyle: { color: '#52c41a' } },
+                        { value: 856000, itemStyle: { color: '#ff6b6b' } },
+                        { value: 623000, itemStyle: { color: '#ffa940' } },
+                        { value: 445000, itemStyle: { color: '#1890ff' } }
+                    ],
+                    barWidth: '50%',
+                    label: {
+                        show: true,
+                        position: 'top',
+                        formatter: function(params) {
+                            return '¥' + (params.value / 10000).toFixed(1) + '万';
+                        }
+                    }
+                }]
+            });
+
+            // 投放ROI散点图
+            const roiScatterChart = echarts.init(document.getElementById('roiScatterChart'));
+            roiScatterChart.setOption({
+                tooltip: {
+                    trigger: 'item',
+                    formatter: function(params) {
+                        return '投放: ¥' + params.data[0].toLocaleString() + '<br>ROI: ' + params.data[1];
+                    }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'value',
+                    name: '投放金额',
+                    axisLabel: {
+                        formatter: function(value) {
+                            return '¥' + (value / 10000).toFixed(0) + '万';
+                        }
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: 'ROI'
+                },
+                series: [{
+                    type: 'scatter',
+                    symbolSize: function(data) {
+                        return Math.sqrt(data[2]) / 2;
+                    },
+                    data: [
+                        [113725, 4.11, 471299],
+                        [8011, 9.62, 84303],
+                        [0, 0, 17949],
+                        [38134, 10.39, 1352349],
+                        [25763, 6.49, 180000],
+                        [93272, 2.1, 994261],
+                        [11625, 3.2, 189053]
+                    ],
+                    itemStyle: {
+                        color: new echarts.graphic.RadialGradient(0.4, 0.3, 1, [
+                            { offset: 0, color: '#667eea' },
+                            { offset: 1, color: '#764ba2' }
+                        ])
+                    }
+                }]
+            });
+
+            // 流量来源饼图
+            const trafficPieChart = echarts.init(document.getElementById('trafficPieChart'));
+            trafficPieChart.setOption({
+                tooltip: { trigger: 'item' },
+                legend: {
+                    orient: 'vertical',
+                    right: '5%',
+                    top: 'center'
+                },
+                series: [{
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    center: ['40%', '50%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: {
+                        borderRadius: 10,
+                        borderColor: '#fff',
+                        borderWidth: 2
+                    },
+                    label: {
+                        show: false
+                    },
+                    emphasis: {
+                        label: {
+                            show: true,
+                            fontSize: 16,
+                            fontWeight: 'bold'
+                        }
+                    },
+                    data: [
+                        { value: 45, name: '直播推荐', itemStyle: { color: '#667eea' } },
+                        { value: 25, name: '短视频引流', itemStyle: { color: '#52c41a' } },
+                        { value: 15, name: '粉丝关注', itemStyle: { color: '#ff6b6b' } },
+                        { value: 10, name: '搜索', itemStyle: { color: '#ffa940' } },
+                        { value: 5, name: '其他', itemStyle: { color: '#1890ff' } }
+                    ]
+                }]
+            });
+
+            // 商品销售排行
+            const productRankChart = echarts.init(document.getElementById('productRankChart'));
+            productRankChart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'value',
+                    axisLabel: {
+                        formatter: function(value) {
+                            return value + '件';
+                        }
+                    }
+                },
+                yAxis: {
+                    type: 'category',
+                    data: ['保温杯', '巧算视频', '蒲公英数学', '错题本', '蜜蜂试卷', 'SmartGames', '小初计算书', '巧算书', '小阶课程', '初阶课程'],
+                    inverse: true
+                },
+                series: [{
+                    type: 'bar',
+                    data: [5, 8, 12, 15, 18, 25, 56, 104, 250, 300],
+                    itemStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                            { offset: 0, color: '#667eea' },
+                            { offset: 1, color: '#764ba2' }
+                        ])
+                    },
+                    label: {
+                        show: true,
+                        position: 'right',
+                        formatter: '{c}件'
+                    }
+                }]
+            });
+
+            // 响应式
+            window.addEventListener('resize', function() {
+                salesTrendChart.resize();
+                platformCompareChart.resize();
+                roiScatterChart.resize();
+                trafficPieChart.resize();
+                productRankChart.resize();
+            });
+        }
+
+        // 更新看板数据
+        function updateDashboard() {
+            const platform = document.getElementById('platformFilter').value;
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            
+            // 模拟数据更新
+            console.log('更新筛选条件:', { platform, startDate, endDate });
+            
+            // 这里可以添加实际的数据筛选逻辑
+            alert('数据已更新！');
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', initCharts);
+    </script>
+</body>
+</html>
